@@ -3,29 +3,31 @@
 // ---- Contenido editable ----
 // Días que no se pueden elegir: [primero, último], los dos incluidos.
 const OCUPADO = [['2027-01-01', '2027-01-05']];
-// Noches de cada tramo y precio cerrado del tramo. La noche suelta vale total / noches, y nunca se cobra más que el total.
-// 2ª quincena de enero: USD 5.700 en 15 noches = 380. Del 6 al 15: esos 380 más 10% = 418 por noche.
+// Precio por noche de cada tramo (a y b incluidos). Se cobra noches x precio, sin precios cerrados.
 const TRAMOS = [
-  {a: '2027-01-06', b: '2027-01-15', noche: 418, total: 4180},
-  {a: '2027-01-16', b: '2027-01-31', noche: 380, total: 5700},
-  {a: '2027-02-01', b: '2027-02-15', noche: 240, total: 3600, feb: 1},
-  {a: '2027-02-16', b: '2027-02-27', noche: 2500 / 12, total: 2500, feb: 1}
+  {a: '2027-01-06', b: '2027-01-15', noche: 580},
+  {a: '2027-01-16', b: '2027-02-28', noche: 418},
+  {a: '2027-03-01', b: '2027-03-30', noche: 350}
 ];
-const FEBRERO = 5500, COMISION = .12, GARANTIA = .25;
+const COMISION = .12, GARANTIA = .25;
 // Lista de períodos: nombre, entrada, salida
 const PERIODOS = [
   ['Del 6 al 15 de enero', '2027-01-06', '2027-01-16'], ['Segunda quincena de enero', '2027-01-16', '2027-01-31'], ['Primera quincena de febrero', '2027-02-01', '2027-02-16'],
-  ['Segunda quincena de febrero', '2027-02-16', '2027-02-28'], ['Febrero completo', '2027-02-01', '2027-02-28']
+  ['Segunda quincena de febrero', '2027-02-16', '2027-03-01'], ['Febrero completo', '2027-02-01', '2027-03-01'],
+  ['Primera quincena de marzo', '2027-03-01', '2027-03-16'], ['Segunda quincena de marzo', '2027-03-16', '2027-03-31'], ['Marzo completo', '2027-03-01', '2027-03-31']
 ];
-const MESES = [[2027, 0, 'Enero 2027'], [2027, 1, 'Febrero 2027']], ULTIMO = '2027-02-28'; // último día para irse
+const MESES = [[2027, 0, 'Enero 2027'], [2027, 1, 'Febrero 2027'], [2027, 2, 'Marzo 2027']], ULTIMO = '2027-03-31'; // último día para irse
 
 const $ = id => document.getElementById(id), DIA = 864e5, num = s => Date.parse(s) / DIA, hoy = new Date(), HOY = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) / DIA;
 const T = TRAMOS.map(t => ({...t, a: num(t.a), b: num(t.b)})), O = OCUPADO.map(o => o.map(num)), FIN = num(ULTIMO);
 const tramo = d => T.find(t => d >= t.a && d <= t.b), libre = d => d >= HOY && !!tramo(d) && !O.some(([a, b]) => d >= a && d <= b); // ¿se puede dormir esa noche?
 const usd = n => 'USD ' + Math.round(n).toLocaleString('es-UY').replace(/[\s,]/g, '.'), fecha = (d, m = 'short') => { const f = new Date(d * DIA); return `${f.getUTCDate()} ${m == 'long' ? 'de ' : ''}${f.toLocaleDateString('es-UY', {month: m, timeZone: 'UTC'}).replace('.', '').toLowerCase()}`; };
 const seguidas = (a, b) => { for (let d = a; d < b; d++) if (!libre(d)) return false; return b > a; };
-const alquiler = (a, b) => { let s = 0, feb = 0; for (const t of T) { const n = Math.max(0, Math.min(b, t.b + 1) - Math.max(a, t.a)), v = Math.min(Math.round(n * t.noche), t.total); t.feb ? feb += v : s += v; } return s + Math.min(feb, FEBRERO); };
+const alquiler = (a, b) => T.reduce((s, t) => s + Math.max(0, Math.min(b, t.b + 1) - Math.max(a, t.a)) * t.noche, 0);
 let entra = null, sale = null;
+// Ocho períodos: 4 + 4 en computadora y de a dos en tablet. Va acá para no tener que volver a pegar el bloque en Brokian.
+document.head.insertAdjacentHTML('beforeend', '<style>@media(min-width:1001px){#fechas #periodos{grid-template-columns:repeat(4,minmax(0,1fr))}}#fechas #periodos li:last-child{grid-column:auto}</style>');
+document.querySelector('.reserva .nota').textContent = 'Precios por noche en dólares, al 26 de diciembre de 2026. La disponibilidad se confirma por WhatsApp.';
 
 const lista = PERIODOS.map(([n, a, b]) => [n, num(a), num(b)]).filter(([, a, b]) => seguidas(a, b));
 $('periodos').innerHTML = lista.map(([n, a, b], i) => `<li><button data-p="${i}"><span>${n}</span><b>${usd(alquiler(a, b))}</b></button></li>`).join('');
