@@ -145,4 +145,6 @@ if (TOUR) {
 }
 }
 
+document.head.append(Object.assign(document.createElement('style'), {textContent: 'body.manglar1202 .wwidget{display:none!important}'}));
+
 }
