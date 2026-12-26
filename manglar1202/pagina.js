@@ -37,7 +37,8 @@ const tira = $('tira'), pasa = d => tira.scrollBy({left: d * (tira.firstElementC
 $('ant').onclick = () => pasa(-1); $('sig').onclick = () => pasa(1);
 tira.onkeydown = e => { if (e.key == 'ArrowLeft' || e.key == 'ArrowRight') { e.preventDefault(); pasa(e.key == 'ArrowLeft' ? -1 : 1); } };
 
-if (!M.hay) raiz.classList.add('sin3d');
+const TOUR = M.hay && window.MANGLAR_TOUR !== false; // en false: sin modo libre, el plano lleva al video
+if (!TOUR) raiz.classList.add('sin3d');
 const sec = $('recorrido'), esc = $('escena'), ficha = $('ficha'), mini = $('mini'), cinta = $('paradas'), tapa = $('tapa'), film = $('video');
 let libre = false, en = null;
 M.visible = false;
@@ -108,7 +109,8 @@ requestAnimationFrame(cuadro); addEventListener('resize', () => en = null);
   film.src = fin; film.load();
 })();
 
-if (M.hay) {
+let abreZona = n => { const i = PARADAS.findIndex(p => p.n == n); para(); irA(INICIO[i]); };
+if (TOUR) {
   let pedida = false;
   const pideMaqueta = () => { if (pedida) return; pedida = true; for (let i = 0; i < 6; i++) { const s = document.createElement('script'); s.src = `${BASE}datos/fotos-${i}.js`; s.onload = () => s.remove(); document.body.append(s); } };
   addEventListener('maqueta-carga', e => { $('carga3d').lastElementChild.style.setProperty('--p', e.detail * 100 + '%'); if (e.detail >= 1) esc.classList.add('lista'); });
@@ -128,12 +130,17 @@ if (M.hay) {
   for (const b of document.querySelectorAll('[data-libre]')) b.onclick = () => abre(PARADAS[en]?.n in M.VISTAS ? PARADAS[en].n : 'Living');
   amb.onclick = e => { const s = e.target.dataset.s; if (s) entra(s); };
 
-  // ---- Plano ----
+  abreZona = abre;
+}
+
+// ---- Plano ----
+{
   const NS = 'http://www.w3.org/2000/svg';
   for (const [n, a, b, w, h] of ZONAS) {
+    if (!TOUR && !PARADAS.some(p => p.n == n)) continue;
     const r = document.createElementNS(NS, 'rect'), t = document.createElementNS(NS, 'title'); t.textContent = 'Entrar: ' + n; r.append(t);
     for (const [k, v] of Object.entries({x: a, y: b, width: w, height: h, rx: 6, class: 'zona', tabindex: 0, role: 'button', 'aria-label': 'Entrar: ' + n})) r.setAttribute(k, v);
-    r.onclick = () => abre(n); r.onkeydown = e => { if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); abre(n); } }; $('planta').append(r);
+    r.onclick = () => abreZona(n); r.onkeydown = e => { if (e.key == 'Enter' || e.key == ' ') { e.preventDefault(); abreZona(n); } }; $('planta').append(r);
   }
 }
 }
