@@ -26,11 +26,11 @@ const seguidas = (a, b) => { for (let d = a; d < b; d++) if (!libre(d)) return f
 const alquiler = (a, b) => T.reduce((s, t) => s + Math.max(0, Math.min(b, t.b + 1) - Math.max(a, t.a)) * t.noche, 0);
 let entra = null, sale = null;
 // Ocho períodos: 4 + 4 en computadora y de a dos en tablet. Va acá para no tener que volver a pegar el bloque en Brokian.
-document.head.insertAdjacentHTML('beforeend', '<style>@media(min-width:1001px){#fechas #periodos{grid-template-columns:repeat(4,minmax(0,1fr))}}#fechas #periodos li:last-child{grid-column:auto}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>@media(min-width:1001px){#fechas #periodos{grid-template-columns:repeat(4,minmax(0,1fr))}}#fechas #periodos li:last-child{grid-column:auto}#fechas #periodos small{font-size:15px;font-weight:400}#fechas #periodos .tot{display:block;margin-top:4px}@media(max-width:620px){#fechas #periodos b{text-align:right}}</style>');
 document.querySelector('.reserva .nota').textContent = 'Precios por noche en dólares, al 26 de diciembre de 2026. La disponibilidad se confirma por WhatsApp.';
 
 const lista = PERIODOS.map(([n, a, b]) => [n, num(a), num(b)]).filter(([, a, b]) => seguidas(a, b));
-$('periodos').innerHTML = lista.map(([n, a, b], i) => `<li><button data-p="${i}"><span>${n}</span><b>${usd(alquiler(a, b))}</b></button></li>`).join('');
+$('periodos').innerHTML = lista.map(([n, a, b], i) => `<li><button data-p="${i}"><span>${n}</span><b>${usd(tramo(a).noche)} <small>por noche</small><small class="tot">${b - a} noches: ${usd(alquiler(a, b))}</small></b></button></li>`).join('');
 $('meses').innerHTML = MESES.map(([y, m, n]) => {
   const uno = Date.UTC(y, m, 1) / DIA, dias = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), corre = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7;
   return `<div class="mes"><h3>${n}</h3><div>${['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'].map(d => `<i aria-hidden="true">${d}</i>`).join('')}` + Array.from({length: dias}, (_, i) => { const d = uno + i, t = tramo(d); return `<button class="dia" data-d="${d}"${i ? '' : ` style="grid-column:${corre + 1}"`}>${i + 1}${libre(d) ? `<small>${Math.round(t.noche)}</small>` : ''}</button>`; }).join('') + '</div></div>';
