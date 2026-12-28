@@ -24,9 +24,8 @@ html:has(body.doosalterain2){height:100%}
 #ds #esc{position:fixed;inset:0;overflow:hidden;background:linear-gradient(#0a1222 0,#141c30 32%,#262f48 56%,#0b111d 82%,#080c15)}
 #ds #esc::before{content:"";position:absolute;inset:0;background:linear-gradient(#bccfe6 0,#dbe5ee 34%,#eceff0 62%,#d9dbdb 86%,#cfd0d0);opacity:0;transition:opacity .9s}
 .dia #ds #esc::before{opacity:1}
-#ds #torre{position:absolute;left:0;top:0;width:1395px;height:1770px;transform-origin:0 0;will-change:transform;-webkit-mask:linear-gradient(90deg,transparent,#000 17%),linear-gradient(transparent,#000 5%);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 17%),linear-gradient(transparent,#000 5%);mask-composite:intersect}
-.dia #ds #torre{-webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) 10%,rgba(0,0,0,.62) 26%,#000 40%),linear-gradient(transparent,#000 5%);mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.16) 10%,rgba(0,0,0,.62) 26%,#000 40%),linear-gradient(transparent,#000 5%)}
-.dia .dentro #ds #torre{-webkit-mask-image:none;mask-image:none}
+#ds #torre{position:absolute;left:0;top:0;width:1395px;height:1770px;transform-origin:0 0;will-change:transform;-webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 96%,transparent),linear-gradient(transparent,#000 3%,#000 96%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,#000 14%,#000 96%,transparent),linear-gradient(transparent,#000 3%,#000 96%,transparent);mask-composite:intersect}
+.dentro #ds #torre{-webkit-mask-image:none;mask-image:none}
 #ds #torre canvas,#ds #torre svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ds #torre svg{overflow:visible}
 #ds #torre text{font-family:Figtree,sans-serif;font-weight:600!important;fill:var(--num);text-anchor:middle;dominant-baseline:middle;transition:fill .3s}
@@ -41,6 +40,22 @@ html:has(body.doosalterain2){height:100%}
 #ds #guia{position:absolute;touch-action:none;cursor:pointer}
 #ds #sombra{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(8,13,25,.72),rgba(8,13,25,0) 46%);transition:opacity .35s,visibility .35s}
 .dia #ds #sombra{background:linear-gradient(90deg,rgba(232,238,243,.94) 24%,rgba(232,238,243,0) 52%)}
+#ds #vid{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ds #velo{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s;background:linear-gradient(rgba(8,13,25,.62),rgba(8,13,25,0) 20%,rgba(8,13,25,0) 52%,rgba(8,13,25,.8))}
+body.viaje #ds #velo{opacity:1}
+body.viaje #ds #sombra,body.viaje #ds #portada,body.viaje #ds #pie{opacity:0;visibility:hidden}
+body.viaje #ds #guia{pointer-events:none}
+.dia .viaje #ds header{--fg:#fff}
+.dia .viaje #ds .logo{color:#fff!important}
+.dia .viaje #ds .logo img{filter:none}
+.viaje #ds .dn{--placa:rgba(10,18,34,.55);--elige:#fff;--eligeT:#161d29;--linea:rgba(255,255,255,.55)}
+.dia .viaje #ds header .btn,.viaje #ds header .btn{background:#fff;color:var(--tinta)!important}
+#ds #intro{position:fixed;z-index:3;inset:auto 0 0;padding:0 clamp(20px,4.4vw,64px) clamp(26px,5vh,52px);display:flex;align-items:flex-end;justify-content:space-between;gap:24px 60px;color:#fff!important;pointer-events:none}
+body:not(.viaje) #ds #intro{visibility:hidden}
+#ds #intro h1{max-width:13em}
+#ds #intro .ini{flex:none;width:300px;pointer-events:auto}
+#ds #intro .btn{width:100%;background:#fff;color:var(--tinta)!important}
+#ds #intro p{margin-top:12px;font-size:15px!important;line-height:1.4!important}
 #ds header{position:fixed;inset:0 0 auto;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:22px clamp(20px,4.4vw,64px);pointer-events:none}
 #ds header>*{pointer-events:auto}
 #ds .logo{display:flex;align-items:flex-end;gap:12px;font-size:19px!important;line-height:1!important;font-weight:500!important}
@@ -59,6 +74,7 @@ html:has(body.doosalterain2){height:100%}
 #ds #portada{position:fixed;z-index:3;left:clamp(20px,4.4vw,64px);top:50%;width:min(500px,40vw);transform:translateY(-46%);transition:opacity .35s,visibility .35s}
 body.dentro #ds #portada,body.dentro #ds #sombra{opacity:0;visibility:hidden}
 #ds h1{font-weight:500!important;font-size:clamp(36px,4.1vw,66px)!important;line-height:1.02!important;letter-spacing:-.03em!important;text-wrap:balance}
+#ds #portada .tit{font-weight:500!important;font-size:clamp(36px,4.1vw,66px)!important;line-height:1.02!important;letter-spacing:-.03em!important}
 #ds #portada .cel{display:none}
 #ds #portada .baj{margin-top:18px;font-size:18px!important;color:var(--texto)!important;max-width:36ch}
 #ds .busca{margin-top:34px;display:grid;gap:22px}
@@ -199,6 +215,8 @@ body.plena #ds #panel{transform:translateX(102%);visibility:hidden}
 #ds #tres:not(.pleno) .t-car{display:none}
 #ds .vista{height:100vh;height:100svh}
 #ds header nav a{color:var(--fg)!important;font-weight:600!important;text-decoration:none!important;padding:12px 10px}
+body:not(.viaje) #ds header nav a{background:var(--placaNav,none);border-radius:4px}
+.dia #ds header{--placaNav:rgba(236,240,247,.82)}
 #ds header nav a:hover{text-decoration:underline!important;text-underline-offset:4px}
 #ds .resul{position:relative}
 #ds #verEd{display:none}
@@ -266,7 +284,7 @@ body.plena #ds #panel{transform:translateX(102%);visibility:hidden}
 @media(max-width:600px){#ds .lug ol.col{columns:1}}
 @media(min-width:601px) and (max-width:900px) and (max-height:500px){#ds header nav{display:block}
 #ds #verEd{display:none}}
-@media(min-width:901px) and (max-height:720px){#ds h1{font-size:40px!important}
+@media(min-width:901px) and (max-height:720px){#ds h1,#ds #portada .tit{font-size:40px!important}
 #ds #portada .baj{margin-top:10px;font-size:16px!important}
 #ds .busca{margin-top:18px;gap:12px}
 #ds #res{padding-top:10px}
@@ -276,7 +294,7 @@ body.plena #ds #panel{transform:translateX(102%);visibility:hidden}
 #ds header .btn{min-height:44px;padding:0 14px}
 #ds .dn button{min-height:42px;padding:0 12px}
 #ds #portada{left:20px;top:62px;transform:none;width:min(420px,46vw)}
-#ds h1{font-size:26px!important}
+#ds h1,#ds #portada .tit{font-size:26px!important}
 #ds #portada .baj,#ds legend{display:none}
 #ds .busca{margin-top:12px;gap:8px}
 #ds .fila{gap:10px;flex-wrap:nowrap}
@@ -306,10 +324,12 @@ body.plena #ds #panel{transform:translateX(102%);visibility:hidden}
 #ds .t-pie{gap:7px;padding-inline:10px}
 #ds #sombra{background:linear-gradient(rgba(8,13,25,.9),rgba(8,13,25,.2) 24%,rgba(8,13,25,0) 40%,rgba(10,18,34,0) 66%,#0a1222 77%)}
 .dia #ds #sombra{background:linear-gradient(rgba(224,233,242,.96),rgba(224,233,242,.5) 20%,rgba(224,233,242,0) 34%,rgba(228,234,240,0) 66%,#e4eaf0 77%)}
-.dia #ds #torre{-webkit-mask-image:linear-gradient(90deg,transparent 4%,#000 30%,#000 84%,transparent 97%),linear-gradient(transparent,#000 5%,#000 84%,transparent 97%);mask-image:linear-gradient(90deg,transparent 4%,#000 30%,#000 84%,transparent 97%),linear-gradient(transparent,#000 5%,#000 84%,transparent 97%)}
 #ds #portada{inset:0;width:auto;transform:none;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:72px 20px calc(16px + env(safe-area-inset-bottom))}
 #ds #portada>*{pointer-events:auto}
-#ds h1{font-size:clamp(28px,8.4vw,44px)!important}
+#ds h1,#ds #portada .tit{font-size:clamp(28px,8.4vw,44px)!important}
+#ds #intro{flex-direction:column;align-items:stretch;gap:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#ds #intro .ini{width:auto}
+#ds #intro p{font-size:14px!important;margin-top:10px}
 #ds #portada .baj{display:none}
 #ds #portada .cel{display:block;margin-top:6px;font-size:15px!important;color:var(--texto)!important}
 #ds .busca{margin:0;gap:10px;background:var(--noche);margin-inline:-20px;padding:14px 20px 0}

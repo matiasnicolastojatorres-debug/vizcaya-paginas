@@ -344,6 +344,73 @@ function luz(n, ya) { nocheM = n ? 1 : 0; if (ya) noche = nocheM; sucio = 2; if 
 return {abrir, cerrar, luz, modo, irse, salir: () => op.salir(), get abierto() { return abierto; }, _: () => ({E, yo, or, entrar, salirArriba, destino, andar, tocar, dentroV, viaje, sala, W, H, esc, listo: !!E && !!D && ui.car.hidden, visto, pleno, quieta: !tw, camino, medir, set: (x, z, r, i) => { Object.assign(yo, {x, z, r, i: i ?? -.07}); dentroT = dentroV = 1; const k = E.sitios.find(s => s.p[0] === x && s.p[1] === z); fija = !!k; if (k) sala = k.i; marcar(); salto = true; sucio = 2; }, rend: () => { dibujar(); return lz.toDataURL('image/webp', .86); }})};
 })();
 
+// El video de entrada: la cámara se acerca con el scroll y termina calzada con la fachada donde se elige el piso.
+// Cuadros en f/ (h = apaisado, v = vertical; d = día, n = noche), hechos con fuentes/video/cuadros_scroll.py
+const Viaje = (() => {
+  const BASE = DOO + 'f/', T = {h: /*h*/[0,10,21,29,40,50,60,71,83,92,101,111,122,134,140,153,160,174,181,189,206,214,224,233,243,254,265,277,289,302,315,329,343,359,375,393,411,428,446,463,479,495,511,527,543,558,571,584,598,611,624,637,649,661,673,684,695,706,717,728,738,748,758,768,778,787,796,806,814,831,840,848,856,871,877,890,901,911,920,928,940,950,960,968,981,990,1000], v: /*v*/[0,14,27,43,56,71,84,98,114,125,138,152,166,182,199,208,226,237,258,269,281,294,307,320,335,350,365,381,396,412,428,444,460,476,492,508,524,540,556,571,586,601,616,630,645,659,673,686,699,724,736,748,759,780,789,799,817,834,848,861,874,886,902,918,928,945,957,970,986,1000]}; // momento de cada cuadro, de 0 a 1000 (lo escribe cuadros_scroll.py)
+  // Lugar que ocupa cada cuadro final en las coordenadas del render (1395 x 1770)
+  const VENT = {h: {x: -1367, y: 0, w: 3147, h: 1770}, v: {x: 8, y: -343, w: 1375, h: 2464}};
+  const cv = document.querySelector('#vid'), c = cv.getContext('2d');
+  const juegos = {}, sv = t => t * t * (3 - 2 * t), lim = v => Math.max(0, Math.min(1, v)), tramo = (v, a, b) => sv(lim((v - a) / (b - a)));
+  const ahorra = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
+  let o = 'h', firma = '', cola = [], enVuelo = 0, cambio = 0;
+  const lista = i => i && i.complete && i.naturalWidth > 0;
+  // Primero el inicio y el final; después los cuadros, de salteados a todos
+  function juego(k) {
+    if (juegos[k]) return juegos[k];
+    const n = T[k[0]].length, J = juegos[k] = {im: [], fin: null, n}, pide = (i, s) => cola.push([J, i, s]);
+    pide(0, `${BASE}${k}-000.webp`); pide('fin', `${BASE}${k}-fin.webp`);
+    const vistos = new Set([0]);
+    for (const p of ahorra ? [12, 6] : [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += p) if (!vistos.has(i)) { vistos.add(i); pide(i, `${BASE}${k}-${String(i).padStart(3, '0')}.webp`); }
+    sigue(); return J;
+  }
+  const finales = {};
+  function final(k) { if (juegos[k] && juegos[k].fin) return juegos[k].fin; if (!finales[k]) { const im = finales[k] = new Image(); im.onload = () => cambio++; im.src = `${BASE}${k}-fin.webp`; } return finales[k]; }
+  function sigue() {
+    while (enVuelo < 6 && cola.length) {
+      const [J, i, s] = cola.shift(), im = new Image(); enVuelo++;
+      im.onload = im.onerror = () => { enVuelo--; cambio++; sigue(); }; im.decoding = 'async'; im.src = s;
+      if (i === 'fin') J.fin = im; else J.im[i] = im;
+    }
+  }
+  function cerca(J, i) { for (let d = 0; d < J.n; d++) { if (lista(J.im[i - d])) return J.im[i - d]; if (lista(J.im[i + d])) return J.im[i + d]; } return null; }
+  function medida(vertical) {
+    o = vertical ? 'v' : 'h'; const d = Math.min(devicePixelRatio || 1, 1.5); cv.width = Math.round(innerWidth * d); cv.height = Math.round(innerHeight * d); firma = '';
+  }
+  function cual(t) { const L = T[o]; let a = 0, b = L.length - 1; while (b - a > 1) { const m = (a + b) >> 1; L[m] <= t ? a = m : b = m; } return b && L[b] - t < t - L[a] ? b : a; }
+  // p: avance 0 a 1. cam: cámara de la torre. k: 0 día, 1 noche
+  function dibuja(p, cam, k) {
+    const V = VENT[o], W = cv.width, H = cv.height, d = W / innerWidth, e = sv(p);
+    const esc = o === 'v' ? W / V.w * 1.04 : Math.max(W / V.w, H / V.h), A = {w: V.w * esc, h: V.h * esc}; A.x = (W - A.w) / 2; A.y = (H - A.h) * (o === 'v' ? .62 : .5); // en celular arranca a lo ancho, para que el edificio crezca más
+    const B = {x: (cam.x + V.x * cam.s) * d, y: (cam.y + V.y * cam.s) * d, w: V.w * cam.s * d, h: V.h * cam.s * d}, R = {};
+    for (const q of 'xywh') R[q] = A[q] + (B[q] - A[q]) * e;
+    { const x = Math.floor(R.x + .5), y = Math.floor(R.y + .5); R.w = Math.ceil(R.x + R.w - x); R.h = Math.ceil(R.y + R.h - y); R.x = x; R.y = y; } // enteros, sin rendijas
+    const f = [R.x, R.y, R.w, R.h, p * 2000, k * 60].map(Math.round).join() + o + cambio; if (f === firma) return; firma = f;
+    const capas = [];
+    for (const [l, al] of [['d', 1], ['n', k]]) {
+      if (l === 'd' ? k >= 1 : k <= 0) continue;
+      const J = juego(o + l), i = cual(lim(p / .95) * 1000), im = p > .985 && lista(J.fin) ? null : cerca(J, i), z = tramo(p, .945, .985);
+      if (im) capas.push([im, al]); if (z > 0 && lista(J.fin)) capas.push([J.fin, al * (im ? z : 1)]);
+    }
+    if (!capas.length) return; c.globalAlpha = 1; c.clearRect(0, 0, W, H);
+    // Si el cuadro no llega a los bordes, se continúa en espejo. Arriba se usa una franja fina, para no repetir la azotea
+    const pinta = (im, R, techo) => {
+      const der = R.x + R.w, aba = R.y + R.h, fx = im.naturalWidth / R.w, fy = im.naturalHeight / R.h;
+      for (const [i, hayX] of [[-1, R.x > 0], [0, true], [1, der < W]]) for (const [j, hayY] of [[-1, R.y > 0], [0, true], [1, aba < H]]) {
+        if (!hayX || !hayY) continue;
+        const w = i ? Math.min(R.w, i < 0 ? R.x : W - der) : R.w, h = j ? Math.min(R.h, j < 0 ? R.y : H - aba) : R.h, hf = j < 0 ? Math.min(h, techo * R.h) : h;
+        c.save(); c.translate(i > 0 ? der : R.x, j > 0 ? aba : R.y); c.scale(i ? -1 : 1, j ? -1 : 1);
+        c.drawImage(im, i > 0 ? (R.w - w) * fx : 0, j > 0 ? (R.h - hf) * fy : 0, w * fx, hf * fy, i > 0 ? -w : 0, j > 0 ? -h : 0, w, h); c.restore();
+      }
+    };
+    // En pantallas angostas pero bajas el cuadro vertical no llega a los costados: ahí se ve la calle del cuadro apaisado, que calza igual
+    const lados = o === 'v' && (R.x > 0 || R.x + R.w < W), g = VENT.h, m = R.w / V.w, F = {x: R.x + (g.x - V.x) * m, y: R.y + (g.y - V.y) * m, w: g.w * m, h: g.h * m};
+    if (lados) for (const [l, a] of [['d', 1], ['n', k]]) { if (l === 'd' ? k >= 1 : k <= 0) continue; const im = final('h' + l); if (lista(im)) { c.globalAlpha = a; pinta(im, F, .02); } }
+    capas.forEach(([im, a]) => { c.globalAlpha = a; lados ? c.drawImage(im, R.x, R.y, R.w, R.h) : pinta(im, R, o === 'v' ? .12 : .02); }); c.globalAlpha = 1;
+  }
+  return {dibuja, medida, tramo, largo: () => T[o].length};
+})();
+
 // La torre: buscador, luces por apartamento, cámara y panel.
 const WA = '59896402033', LISTA = 'noviembre de 2026', OCUPA = .04;   // gastos de ocupación: 4%
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -406,7 +473,7 @@ let arranque = 0;
 function metas(entrada) {
   const foco = piso || sobre, ahora = performance.now();
   celdas.forEach(c => {
-    let m = va(c.u) ? .9 : 0;
+    let m = va(c.u) && !viaje ? .9 : 0;
     if (unidad) m = c.u.n === unidad ? 1 : (c.u.p === piso ? m * .22 : m * .1);
     else if (foco) m = c.u.p === foco ? (m ? (sobreU && sobreU !== c.u.n ? .35 : 1) : 0) : m * (piso ? .14 : .3);
     c.m = m; c.t0 = entrada && !quieto ? ahora + (c.u.p - 1) * 115 + (c.u.n % 7) * 22 : 0;
@@ -455,7 +522,7 @@ function encuadre() {
       let s = Math.max(vw / 760, .62); const alto = Pn.offsetTop, f = FR[piso], cx = unidad && por[unidad].f ? centro(unidad)[0] : 760;
       if (unidad) fin.s = s = vw / 520; fin.s = s; fin.x = vw / 2 - cx * s; fin.y = alto * .56 - (f.ab(cx) + f.ar(cx)) / 2 * s;
     } else {
-      const arriba = 142, abajo = vh - 214, s = Math.min((abajo - arriba) / 1500, vw / 1060);
+      const arriba = 118, abajo = vh - 214, s = Math.min((abajo - arriba) / 1500, vw / 1060);
       fin.s = s; fin.x = vw / 2 - 712 * s; fin.y = arriba + (abajo - arriba - 1500 * s) / 2 - 30 * s;
     }
   } else if (piso) {
@@ -463,8 +530,9 @@ function encuadre() {
     const c = unidad && por[unidad].f ? centro(unidad) : [690, (f.ab(690) + f.ar(690)) / 2];
     fin.s = Math.max(libre / (unidad ? 430 : 960), vh / 1500); fin.x = libre / 2 - c[0] * fin.s; fin.y = vh * .5 - c[1] * fin.s;
   } else {
-    const s = Math.max((vh - 66) / 1660, .3);
-    fin.s = s; fin.x = vw - (W - 40) * s - Math.max(0, (vw - 1500) * .12); fin.y = 66 - 30 * s;
+    // el cuadro final del video ocupa la pantalla: x de -1367 a 1780, y de 0 a 1770
+    const s = Math.max((vh - 50) / 1700, .3, Math.min(vw / 3147, (vh - 60) / 1600)), der = Math.min(1780, Math.max(W, vw / s - 1367));
+    fin.s = s; fin.x = vw - der * s; fin.y = 50;
   }
   // al acercarse no se ve nunca el borde de la imagen
   if (piso) {
@@ -476,6 +544,29 @@ function centro(n) {
   const q = celdas.filter(c => c.u.n === n).flatMap(c => c.pts);
   return [q.reduce((a, b) => a + b[0], 0) / q.length, q.reduce((a, b) => a + b[1], 0) / q.length];
 }
+// ---------- entrada: el edificio se acerca con el scroll ----------
+let viaje = false, avance = 0, LARGO = 0, FIN = 0;
+function tramos() { // recorrido del video y una pausa con el selector quieto antes de la información
+  LARGO = quieto ? 0 : Math.round(innerHeight * (movil() ? 2.4 : 2.8)); FIN = LARGO + (LARGO ? Math.round(innerHeight * .12) : 0);
+  $('.vista').style.height = FIN + Math.round(innerHeight * (LARGO ? 1.45 : 1)) + 'px'; Viaje.medida(movil());
+}
+function camina(dt) {
+  const meta = piso || !LARGO ? 1 : Math.max(0, Math.min(1, scrollY / LARGO)), d = meta - avance;
+  avance = Math.abs(d) < .0004 || piso ? meta : avance + d * (1 - Math.exp(-dt / 130));
+  const v = avance < .955; if (v !== viaje) { viaje = v; alViaje(); }
+  if (viaje) { $('#intro').style.opacity = 1 - Viaje.tramo(avance, .08, .3); $('#intro').inert = avance > .25; }
+  torre.style.opacity = Viaje.tramo(avance, .955, 1); Viaje.dibuja(avance, cam, nk * nk * (3 - 2 * nk));
+}
+function alViaje() {
+  document.body.classList.toggle('viaje', viaje); $('#portada').inert = viaje; $('#intro').inert = !viaje; if (!viaje) $('#intro').style.opacity = 0; if (viaje) { sobre = 0; verFicha(); }
+  metas(!viaje);
+}
+let pasea = 0;
+function pasear(ms) { // recorre el video solo; cualquier gesto lo corta
+  const a = scrollY, t0 = performance.now(), yo = ++pasea;
+  (function paso(t) { if (yo !== pasea) return; const k = Math.min(1, Math.max(0, (t - t0) / ms)); scrollTo({top: a + (FIN - a) * (k < .5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2), behavior: 'instant'}); if (k < 1) requestAnimationFrame(paso); else $('#tope').focus({preventScroll: true}); })(t0);
+}
+['wheel', 'touchstart', 'keydown'].forEach(n => addEventListener(n, () => pasea++, {passive: true}));
 let previo = 0;
 function cuadro(t) {
   const dt = Math.min(50, t - previo || 16); previo = t;
@@ -485,7 +576,7 @@ function cuadro(t) {
   for (const e of ['x', 'y', 's']) { const d = fin[e] - cam[e]; if (Math.abs(d) > (e === 's' ? .0004 : .15)) { cam[e] += d * k; q = true; } else cam[e] = fin[e]; }
   torre.style.transform = `translate3d(${cam.x}px,${cam.y}px,0) scale(${cam.s})`;
   if (q || !cam.f) { cam.f = 1; nums.style.fontSize = Math.min(30, 15.5 / cam.s) + 'px'; }
-  pinta(t, dt);
+  pinta(t, dt); camina(dt);
   if (sobre && !piso) sigue(dt);
   requestAnimationFrame(cuadro);
 }
@@ -531,6 +622,7 @@ const ponSobre = p => { if (p === sobre) return; sobre = p; verFicha(); metas();
 const esc = $('#esc'), aImagen = e => [(e.clientX - cam.x) / cam.s, (e.clientY - cam.y) / cam.s];
 let arrastra = false;
 esc.addEventListener('pointermove', e => {
+  if (viaje) { esc.style.cursor = ''; return; }
   const [x, y] = aImagen(e);
   if (arrastra) return ponSobre(pisoEn(1131, y, true));
   if (e.pointerType !== 'mouse' || movil()) return;
@@ -539,12 +631,12 @@ esc.addEventListener('pointermove', e => {
 });
 esc.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !piso && !movil()) ponSobre(0); });
 guia.addEventListener('pointerdown', e => {
-  if (piso) return;
+  if (piso || viaje) return;
   if (movil() || e.pointerType !== 'mouse') { arrastra = true; guia.setPointerCapture(e.pointerId); ponSobre(pisoEn(1131, aImagen(e)[1], true)); }
 });
 ['pointerup', 'pointercancel'].forEach(n => guia.addEventListener(n, () => setTimeout(() => arrastra = false)));
 esc.addEventListener('click', e => {
-  if (arrastra) return;
+  if (arrastra || viaje) return;
   const [x, y] = aImagen(e), p = pisoEn(x, y);
   if (piso) {
     const c = p === piso && celdas.find(c => g.isPointInPath(c.r, x, y));
@@ -557,7 +649,7 @@ esc.addEventListener('click', e => {
 ficha.querySelector('.btn').onclick = () => ir(sobre, 0);
 addEventListener('keydown', e => {
   if (tres) { if (e.key === 'Escape') { e.preventDefault(); Apto.salir(); } return; }
-  if ($('#zoom').open || !piso && scrollY > 60 || e.key !== 'Escape' && e.target.closest('#tres') || /^(INPUT|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') return;
+  if ($('#zoom').open || !piso && (viaje || scrollY > FIN + innerHeight * .5) || e.key !== 'Escape' && e.target.closest('#tres') || /^(INPUT|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') return;
   const paso = {ArrowUp: 1, ArrowDown: -1}[e.key];
   if (paso) { e.preventDefault(); piso ? cambia(paso) : ponSobre(Math.max(1, Math.min(10, (sobre || (paso > 0 ? 0 : 11)) + paso))); }
   else if (e.key === 'Enter' && sobre && !piso && !/^(A|BUTTON)$/.test(e.target.tagName)) ir(sobre, 0);
@@ -571,7 +663,7 @@ function ir(p, u, sinHistoria) {
   if (!p) sobre = 0;
   document.body.classList.toggle('dentro', !!p);
   if (!sinHistoria) history.pushState({}, '', url());
-  document.body.classList.toggle('unidad', !!u); if (p && scrollY) scrollTo({top: 0, behavior: 'instant'});
+  document.body.classList.toggle('unidad', !!u); if (p) { pasea++; if (Math.abs(scrollY - FIN) > 1) scrollTo({top: FIN, behavior: 'instant'}); }
   if (p) { panel(); $('#panel').scrollTop = 0; if (u) maqueta(sinHistoria); else if (Apto.irse()) camEspera = performance.now() + 420; document.body.classList.remove('conmaqueta'); if (!sinHistoria) $('#panel').focus({preventScroll: true}); }
   else { if (Apto.irse()) camEspera = performance.now() + 420; document.body.classList.remove('conmaqueta'); }
   verFicha(); encuadre(); metas();
@@ -705,14 +797,15 @@ $('#waH').href = wa('Hola, quiero información de DOO Salterain II.');
   { const c = $('.mapa'); c.scrollLeft = c.scrollWidth * x / 1000 - c.clientWidth / 2; }
   $('#lug').innerHTML = `<div>${bl(M.g[0], 'col')}</div><div>${bl(M.g[1])}</div><div>${bl(M.g[2])}${bl(M.g[3])}</div>`;
   const suave = quieto ? 'instant' : 'smooth'; $$('[data-ed]').forEach(a => a.onclick = e => { e.preventDefault(); $('#edificio').scrollIntoView({behavior: suave}); $('#edificio').focus({preventScroll: true}); });
-  $('#subir').onclick = () => { scrollTo({top: 0, behavior: suave}); $('#tope').focus({preventScroll: true}); }; $('#waF').href = wa('Hola, quiero información de DOO Salterain II.');
+  $('#subir').onclick = () => { scrollTo({top: FIN, behavior: suave}); $('#tope').focus({preventScroll: true}); }; $('#waF').href = wa('Hola, quiero información de DOO Salterain II.');
 }
 
 let anchoV = innerWidth, altoV = innerHeight;
 addEventListener('resize', () => { if (movil() && innerWidth === anchoV && Math.abs(innerHeight - altoV) < 140) return; anchoV = innerWidth; altoV = innerHeight; // la barra del celular no mueve la torre
-  encuadre(); cam.on = false; cam.f = 0; });
+  const r = LARGO ? scrollY / FIN : 1; tramos(); if (r <= 1 || piso) scrollTo({top: piso ? FIN : r * FIN, behavior: 'instant'}); encuadre(); cam.on = false; cam.f = 0; });
 $('#dn').onclick = e => { const b = e.target.closest('[data-dn]'); if (b) ponLuz(b.dataset.dn === '1', true); };
-history.scrollRestoration = 'manual'; ponLuz(deNoche); busca(); leer(); cam.on = false;
+$('#ir').onclick = () => pasear(5200);
+history.scrollRestoration = 'manual'; tramos(); ponLuz(deNoche); busca(); leer(); cam.on = false;
 requestAnimationFrame(cuadro);
 
 })();
