@@ -240,6 +240,8 @@ body:not(.viaje) #ds header nav a{background:var(--placaNav,none);border-radius:
 #ds .par{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-top:14px}
 #ds .par img{height:100%!important;object-fit:cover}
 #ds figure{margin:0}
+#ds figcaption{margin-top:10px;font-size:15px!important;color:var(--gris)!important}
+#ds .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
 #ds .grupos{display:grid;grid-template-columns:repeat(3,1fr);gap:36px clamp(24px,4vw,64px);margin-top:44px}
 #ds .grupos ul,#ds .lug ol{list-style:none;margin:0;padding:0}
 #ds .grupos li{padding:9px 0;border-top:1px solid var(--raya);font-size:16px!important;line-height:1.4!important}
@@ -273,6 +275,7 @@ body:not(.viaje) #ds header nav a{background:var(--placaNav,none);border-radius:
 #ds .cif{grid-template-columns:1fr 1fr}
 #ds .calle{height:auto;aspect-ratio:4/3.4}
 #ds .par{grid-template-columns:1fr}
+#ds .tres{grid-template-columns:1fr;gap:24px}
 #ds #edificio{font-size:16px!important}
 #ds .mapa{overflow-x:auto;margin-inline:-20px;overscroll-behavior-x:contain}
 #ds #mapa{width:max(100%,820px)}
