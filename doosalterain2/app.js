@@ -426,25 +426,41 @@ const Viaje = (() => {
   // Con un piso o un apartamento abierto no se baja video: la conexión queda para el 3D. Con conexión lenta, la última mitad de los cuadros espera a que alguien empiece a bajar
   const freno = si => { frenado = si; sigue(); };
   if (!bajo) addEventListener('scroll', () => { bajo = true; sigue(); }, {once: true, passive: true});
-  // Primero el inicio y el final; después los cuadros, de salteados a todos
+  // Primero el inicio y el final; después los cuadros en tres paquetes, de salteados a todos (los arma fuentes/video/paquetes.py)
   function juego(k) {
     if (juegos[k]) return juegos[k];
-    const n = T[k[0]].length, J = juegos[k] = {im: [], fin: null, n}, pide = (i, s, fino) => cola.push([J, i, s, fino]);
-    pide(0, `${BASE}${k}-000.webp`); pide('fin', `${BASE}${k}-fin.webp`);
-    const vistos = new Set([0]);
-    for (const p of ahorra ? [12, 6] : [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += p) if (!vistos.has(i)) { vistos.add(i); pide(i, `${BASE}${k}-${String(i).padStart(3, '0')}.webp`, lerdo && p === 1); }
+    const n = T[k[0]].length, J = juegos[k] = {k, im: [], fin: null, n};
+    suelta(J, 0); suelta(J, 'fin'); for (const l of ahorra ? 'a' : 'abc') cola.push([J, l]);
     sigue(); return J;
   }
+  const nombre = (k, i) => `${BASE}${k}-${i === 'fin' ? i : String(i).padStart(3, '0')}.webp`;
+  function suelta(J, i) { const im = new Image(); im.onload = () => cambio++; im.decoding = 'async'; im.src = nombre(J.k, i); if (i === 'fin') J.fin = im; else J.im[i] = im; }
   const finales = {};
   function final(k) { if (juegos[k] && juegos[k].fin) return juegos[k].fin; if (!finales[k]) { const im = finales[k] = new Image(); im.onload = () => cambio++; im.src = `${BASE}${k}-fin.webp`; } return finales[k]; }
   function sigue() {
-    while (!frenado && enVuelo < (lerdo ? 6 : 12)) {
-      const q = cola.findIndex(x => bajo || !x[3]); if (q < 0) return;
-      const [J, i, s] = cola.splice(q, 1)[0], fin = () => { enVuelo--; cambio++; sigue(); }; enVuelo++;
-      const suelta = () => { const im = new Image(); im.onload = im.onerror = fin; im.decoding = 'async'; im.src = s; if (i === 'fin') J.fin = im; else J.im[i] = im; };
-      if (i === 'fin' || !window.createImageBitmap) { suelta(); continue; }
-      fetch(s).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { J.im[i] = {blob: b}; if (!(i % 16)) abre(J, i); fin(); }).catch(suelta);
+    despierta.splice(0).forEach(f => f());
+    while (!frenado && enVuelo < 2) {
+      const q = cola.findIndex(x => bajo || !lerdo || x[1] !== 'c'); if (q < 0) return;
+      const [J, l] = cola.splice(q, 1)[0]; enVuelo++; paquete(J, l).then(() => { enVuelo--; sigue(); });
     }
+  }
+  const despierta = [];
+  async function paquete(J, l, otra) { // cada cuadro se usa apenas llega, sin esperar al resto del paquete
+    let L = null, a = new Uint8Array(0);
+    try {
+      if (!window.createImageBitmap) throw 0;
+      const r = await fetch(`${BASE}${J.k}-${l}.bin`); if (!r.ok) throw 0;
+      const R = r.body.getReader();
+      for (;;) {
+        while (frenado) await new Promise(f => despierta.push(f));
+        const {done, value} = await R.read(); if (done) break;
+        const b = new Uint8Array(a.length + value.length); b.set(a); b.set(value, a.length); a = b; let p = 0;
+        if (!L) { p = a.indexOf(10); if (p < 0) continue; L = JSON.parse(new TextDecoder().decode(a.subarray(0, p++))); }
+        for (; L.length && a.length - p >= L[0][1]; p += L.shift()[1]) { const i = L[0][0]; if (J.im[i]) continue; J.im[i] = {blob: new Blob([a.subarray(p, p + L[0][1])], {type: 'image/webp'})}; if (!(i % 16)) abre(J, i); }
+        a = a.slice(p); cambio++;
+      }
+      if (!L || L.length) throw 0;
+    } catch (e) { if (!otra) { await new Promise(f => setTimeout(f, 1500)); return paquete(J, l, true); } } // si se cortó, un intento más; mientras, se ven los cuadros que haya
   }
   function cerca(J, i) { for (let d = 0; d < J.n; d++) { if (lista(J.im[i - d])) return J.im[i - d]; if (lista(J.im[i + d])) return J.im[i + d]; } return null; }
   function medida(vertical) {
