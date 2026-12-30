@@ -409,22 +409,26 @@ const Viaje = (() => {
   const cv = document.querySelector('#vid'), c = cv.getContext('2d');
   const juegos = {}, sv = t => t * t * (3 - 2 * t), lim = v => Math.max(0, Math.min(1, v)), tramo = (v, a, b) => sv(lim((v - a) / (b - a)));
   const ahorra = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
-  let o = 'h', firma = '', cola = [], enVuelo = 0, cambio = 0;
+  let o = 'h', firma = '', cola = [], enVuelo = 0, cambio = 0, frenado = false, bajo = scrollY > 0;
   const lista = i => i && i.complete && i.naturalWidth > 0;
+  // Con un piso o un apartamento abierto no se baja video: la conexión queda para el 3D. La última mitad de los cuadros espera a que alguien empiece a bajar
+  const freno = si => { frenado = si; sigue(); };
+  if (!bajo) addEventListener('scroll', () => { bajo = true; sigue(); }, {once: true, passive: true});
   // Primero el inicio y el final; después los cuadros, de salteados a todos
   function juego(k) {
     if (juegos[k]) return juegos[k];
-    const n = T[k[0]].length, J = juegos[k] = {im: [], fin: null, n}, pide = (i, s) => cola.push([J, i, s]);
+    const n = T[k[0]].length, J = juegos[k] = {im: [], fin: null, n}, pide = (i, s, fino) => cola.push([J, i, s, fino]);
     pide(0, `${BASE}${k}-000.webp`); pide('fin', `${BASE}${k}-fin.webp`);
     const vistos = new Set([0]);
-    for (const p of ahorra ? [12, 6] : [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += p) if (!vistos.has(i)) { vistos.add(i); pide(i, `${BASE}${k}-${String(i).padStart(3, '0')}.webp`); }
+    for (const p of ahorra ? [12, 6] : [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += p) if (!vistos.has(i)) { vistos.add(i); pide(i, `${BASE}${k}-${String(i).padStart(3, '0')}.webp`, p === 1); }
     sigue(); return J;
   }
   const finales = {};
   function final(k) { if (juegos[k] && juegos[k].fin) return juegos[k].fin; if (!finales[k]) { const im = finales[k] = new Image(); im.onload = () => cambio++; im.src = `${BASE}${k}-fin.webp`; } return finales[k]; }
   function sigue() {
-    while (enVuelo < 6 && cola.length) {
-      const [J, i, s] = cola.shift(), im = new Image(); enVuelo++;
+    while (!frenado && enVuelo < 6) {
+      const q = cola.findIndex(x => bajo || !x[3]); if (q < 0) return;
+      const [J, i, s] = cola.splice(q, 1)[0], im = new Image(); enVuelo++;
       im.onload = im.onerror = () => { enVuelo--; cambio++; sigue(); }; im.decoding = 'async'; im.src = s;
       if (i === 'fin') J.fin = im; else J.im[i] = im;
     }
@@ -464,7 +468,7 @@ const Viaje = (() => {
     if (lados) for (const [l, a] of [['d', 1], ['n', k]]) { if (l === 'd' ? k >= 1 : k <= 0) continue; const im = final('h' + l); if (lista(im)) { c.globalAlpha = a; pinta(im, F, .02); } }
     capas.forEach(([im, a]) => { c.globalAlpha = a; lados ? c.drawImage(im, R.x, R.y, R.w, R.h) : pinta(im, R, o === 'v' ? .12 : .02); }); c.globalAlpha = 1;
   }
-  return {dibuja, medida, tramo, largo: () => T[o].length};
+  return {dibuja, medida, tramo, freno, largo: () => T[o].length};
 })();
 
 // La torre: buscador, luces por apartamento, cámara y panel.
@@ -718,7 +722,7 @@ const url = () => { const q = unidad ? '?u=' + unidad + (tres ? '&3d=1' : '') : 
 function ir(p, u, sinHistoria) {
   const antes = piso; if (tres) plena(false); piso = p; unidad = u; sobreU = 0; if (!u) garaje = '';
   if (!p) sobre = 0;
-  document.body.classList.toggle('dentro', !!p);
+  document.body.classList.toggle('dentro', !!p); Viaje.freno(!!p);
   if (!sinHistoria) history.pushState(lugar(), '', url());
   document.body.classList.toggle('unidad', !!u); if (p) { pasea++; if (Math.abs(scrollY - FIN) > 1) scrollTo({top: FIN, behavior: 'instant'}); }
   if (p) { panel(); $('#panel').scrollTop = 0; if (u) maqueta(sinHistoria); else if (Apto.irse()) camEspera = performance.now() + 420; document.body.classList.remove('conmaqueta'); if (!sinHistoria) $('#panel').focus({preventScroll: true}); }
