@@ -409,9 +409,21 @@ const Viaje = (() => {
   const cv = document.querySelector('#vid'), c = cv.getContext('2d');
   const juegos = {}, sv = t => t * t * (3 - 2 * t), lim = v => Math.max(0, Math.min(1, v)), tramo = (v, a, b) => sv(lim((v - a) / (b - a)));
   const ahorra = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
-  let o = 'h', firma = '', cola = [], enVuelo = 0, cambio = 0, frenado = false, bajo = scrollY > 0;
-  const lista = i => i && i.complete && i.naturalWidth > 0;
-  // Con un piso o un apartamento abierto no se baja video: la conexión queda para el 3D. La última mitad de los cuadros espera a que alguien empiece a bajar
+  let o = 'h', firma = '', cola = [], enVuelo = 0, cambio = 0, frenado = false, bajo = scrollY > 0, sentido = 1, antes = -1;
+  // Cada cuadro se guarda comprimido y se decodifica aparte, antes de que haga falta: así el scroll no espera a la imagen.
+  // Quedan listos los cercanos a donde se está y uno cada 16 de todo el recorrido, para no llenar la memoria
+  const lista = i => i && (i.bm ? true : i.complete && i.naturalWidth > 0), lerdo = ahorra || navigator.connection && /3g/.test(navigator.connection.effectiveType || '');
+  const VEN = matchMedia('(pointer:coarse)').matches ? 7 : 12; let abriendo = 0;
+  function abre(J, i) {
+    const q = J.im[i]; if (!q || !q.blob || q.bm || q.va) return; q.va = true; abriendo++;
+    createImageBitmap(q.blob).then(b => { q.bm = b; q.naturalWidth = b.width; q.naturalHeight = b.height; cambio++; }, () => { q.blob = null; }).then(() => { q.va = false; abriendo--; });
+  }
+  function ventana(J, i) {
+    if (i !== antes) { if (antes >= 0) sentido = i > antes ? 1 : -1; antes = i; }
+    for (let k = 0; k < J.n; k++) { const q = J.im[k], a = (k - i) * sentido; if (q && q.bm && k % 16 && (a > VEN + 4 || a < -VEN)) { q.bm.close(); q.bm = null; } }
+    for (let a = 0; a <= VEN && abriendo < 6; a++) { abre(J, i + a * sentido); if (a < VEN / 2) abre(J, i - a * sentido); }
+  }
+  // Con un piso o un apartamento abierto no se baja video: la conexión queda para el 3D. Con conexión lenta, la última mitad de los cuadros espera a que alguien empiece a bajar
   const freno = si => { frenado = si; sigue(); };
   if (!bajo) addEventListener('scroll', () => { bajo = true; sigue(); }, {once: true, passive: true});
   // Primero el inicio y el final; después los cuadros, de salteados a todos
@@ -420,17 +432,18 @@ const Viaje = (() => {
     const n = T[k[0]].length, J = juegos[k] = {im: [], fin: null, n}, pide = (i, s, fino) => cola.push([J, i, s, fino]);
     pide(0, `${BASE}${k}-000.webp`); pide('fin', `${BASE}${k}-fin.webp`);
     const vistos = new Set([0]);
-    for (const p of ahorra ? [12, 6] : [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += p) if (!vistos.has(i)) { vistos.add(i); pide(i, `${BASE}${k}-${String(i).padStart(3, '0')}.webp`, p === 1); }
+    for (const p of ahorra ? [12, 6] : [16, 8, 4, 2, 1]) for (let i = 0; i < n; i += p) if (!vistos.has(i)) { vistos.add(i); pide(i, `${BASE}${k}-${String(i).padStart(3, '0')}.webp`, lerdo && p === 1); }
     sigue(); return J;
   }
   const finales = {};
   function final(k) { if (juegos[k] && juegos[k].fin) return juegos[k].fin; if (!finales[k]) { const im = finales[k] = new Image(); im.onload = () => cambio++; im.src = `${BASE}${k}-fin.webp`; } return finales[k]; }
   function sigue() {
-    while (!frenado && enVuelo < 6) {
+    while (!frenado && enVuelo < (lerdo ? 6 : 12)) {
       const q = cola.findIndex(x => bajo || !x[3]); if (q < 0) return;
-      const [J, i, s] = cola.splice(q, 1)[0], im = new Image(); enVuelo++;
-      im.onload = im.onerror = () => { enVuelo--; cambio++; sigue(); }; im.decoding = 'async'; im.src = s;
-      if (i === 'fin') J.fin = im; else J.im[i] = im;
+      const [J, i, s] = cola.splice(q, 1)[0], fin = () => { enVuelo--; cambio++; sigue(); }; enVuelo++;
+      const suelta = () => { const im = new Image(); im.onload = im.onerror = fin; im.decoding = 'async'; im.src = s; if (i === 'fin') J.fin = im; else J.im[i] = im; };
+      if (i === 'fin' || !window.createImageBitmap) { suelta(); continue; }
+      fetch(s).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { J.im[i] = {blob: b}; if (!(i % 16)) abre(J, i); fin(); }).catch(suelta);
     }
   }
   function cerca(J, i) { for (let d = 0; d < J.n; d++) { if (lista(J.im[i - d])) return J.im[i - d]; if (lista(J.im[i + d])) return J.im[i + d]; } return null; }
@@ -449,7 +462,7 @@ const Viaje = (() => {
     const capas = [];
     for (const [l, al] of [['d', 1], ['n', k]]) {
       if (l === 'd' ? k >= 1 : k <= 0) continue;
-      const J = juego(o + l), i = cual(lim(p / .95) * 1000), im = p > .985 && lista(J.fin) ? null : cerca(J, i), z = tramo(p, .945, .985);
+      const J = juego(o + l), i = cual(lim(p / .95) * 1000); ventana(J, i); const im = p > .985 && lista(J.fin) ? null : cerca(J, i), z = tramo(p, .945, .985);
       if (im) capas.push([im, al]); if (z > 0 && lista(J.fin)) capas.push([J.fin, al * (im ? z : 1)]);
     }
     if (!capas.length) return; c.globalAlpha = 1; c.clearRect(0, 0, W, H);
@@ -460,13 +473,13 @@ const Viaje = (() => {
         if (!hayX || !hayY) continue;
         const w = i ? Math.min(R.w, i < 0 ? R.x : W - der) : R.w, h = j ? Math.min(R.h, j < 0 ? R.y : H - aba) : R.h, hf = j < 0 ? Math.min(h, techo * R.h) : h;
         c.save(); c.translate(i > 0 ? der : R.x, j > 0 ? aba : R.y); c.scale(i ? -1 : 1, j ? -1 : 1);
-        c.drawImage(im, i > 0 ? (R.w - w) * fx : 0, j > 0 ? (R.h - hf) * fy : 0, w * fx, hf * fy, i > 0 ? -w : 0, j > 0 ? -h : 0, w, h); c.restore();
+        c.drawImage(im.bm || im, i > 0 ? (R.w - w) * fx : 0, j > 0 ? (R.h - hf) * fy : 0, w * fx, hf * fy, i > 0 ? -w : 0, j > 0 ? -h : 0, w, h); c.restore();
       }
     };
     // En pantallas angostas pero bajas el cuadro vertical no llega a los costados: ahí se ve la calle del cuadro apaisado, que calza igual
     const lados = o === 'v' && (R.x > 0 || R.x + R.w < W), g = VENT.h, m = R.w / V.w, F = {x: R.x + (g.x - V.x) * m, y: R.y + (g.y - V.y) * m, w: g.w * m, h: g.h * m};
     if (lados) for (const [l, a] of [['d', 1], ['n', k]]) { if (l === 'd' ? k >= 1 : k <= 0) continue; const im = final('h' + l); if (lista(im)) { c.globalAlpha = a; pinta(im, F, .02); } }
-    capas.forEach(([im, a]) => { c.globalAlpha = a; lados ? c.drawImage(im, R.x, R.y, R.w, R.h) : pinta(im, R, o === 'v' ? .12 : .02); }); c.globalAlpha = 1;
+    capas.forEach(([im, a]) => { c.globalAlpha = a; lados ? c.drawImage(im.bm || im, R.x, R.y, R.w, R.h) : pinta(im, R, o === 'v' ? .12 : .02); }); c.globalAlpha = 1;
   }
   return {dibuja, medida, tramo, freno, largo: () => T[o].length};
 })();
